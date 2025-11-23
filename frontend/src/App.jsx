@@ -5,19 +5,11 @@ import Navbar from './Components/Navbar';
 import Login from './Components/Login';
 import Signup from './Components/Signup';
 import Home from './Components/Home';
+import Prediction from './Components/Prediction';
 
-// Dashboard Componenta
 // Dashboard Component
-// Updated Dashboard Component
-// Professional Dashboard Component
 const Dashboard = () => {
   const { user } = useAuth();
-  
-  // Function to handle redirection to AI Sales Prediction page
-  const handleAISalesPrediction = () => {
-    // Replace with your friend's actual URL
-    window.location.href = 'https://your-friend-page-url.com';
-  };
   
   return (
     <div className="dashboard-container">
@@ -49,10 +41,7 @@ const Dashboard = () => {
 
         {/* Quick Actions Grid */}
         <div className="actions-grid">
-          <div 
-            className="action-card primary-action"
-            onClick={handleAISalesPrediction}
-          >
+          <div className="action-card primary-action">
             <div className="action-icon">🤖</div>
             <div className="action-content">
               <h3>AI Sales Prediction</h3>
@@ -173,6 +162,14 @@ function App() {
                 element={
                   <ProtectedRoute>
                     <Dashboard />
+                  </ProtectedRoute>
+                } 
+              />
+              <Route 
+                path="/prediction" 
+                element={
+                  <ProtectedRoute>
+                    <Prediction />
                   </ProtectedRoute>
                 } 
               />

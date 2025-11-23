@@ -1,9 +1,13 @@
 from flask import Flask, jsonify
 from flask_cors import CORS
+from flask_jwt_extended import JWTManager
 from pymongo import MongoClient
 from config import Config
 import redis
 import json
+import os
+import joblib
+from datetime import timedelta
 
 def create_app():
     app = Flask(__name__)
@@ -19,7 +23,12 @@ def create_app():
         }
     })
     
-        # MongoDB connection
+    # JWT Configuration
+    app.config['JWT_SECRET_KEY'] = 'your-secret-key-change-in-production'
+    app.config['JWT_ACCESS_TOKEN_EXPIRES'] = timedelta(hours=1)
+    jwt = JWTManager(app)
+    
+    # MongoDB connection
     try:
         client = MongoClient(
             app.config['MONGO_URI'],
@@ -45,8 +54,40 @@ def create_app():
     except Exception as e:
         print(f"❌ Redis connection failed: {e}")
     
+    # Load ML Models
+    app.ml_models = {}
+    app.ml_encoders = {}
+    
+    try:
+        # Load encoders
+        ml_models_path = os.path.join(os.path.dirname(__file__), '..', 'ml_models')
+        app.ml_encoders['branch'] = joblib.load(os.path.join(ml_models_path, 'encoders/branch_encoder.pkl'))
+        app.ml_encoders['city'] = joblib.load(os.path.join(ml_models_path, 'encoders/city_encoder.pkl'))
+        app.ml_encoders['product_line'] = joblib.load(os.path.join(ml_models_path, 'encoders/product_encoder.pkl'))
+        
+        # Load product models
+        product_categories = [
+            'electronic_accessories', 'fashion_accessories', 'food_and_beverages',
+            'health_and_beauty', 'home_and_lifestyle', 'sports_and_travel'
+        ]
+        
+        for category in product_categories:
+            app.ml_models[category] = {
+                'qty': joblib.load(os.path.join(ml_models_path, f'product_models/{category}_qty.pkl')),
+                'sales': joblib.load(os.path.join(ml_models_path, f'product_models/{category}_sales.pkl'))
+            }
+        
+        print("✅ ML Models loaded successfully!")
+        
+    except Exception as e:
+        print(f"❌ Error loading ML models: {e}")
+        print("💡 Make sure ml_models directory exists with encoders and product_models")
+    
     # Register blueprints
     from app.routes import auth_bp
+    from app.ml_routes import ml_bp  # Add ML routes
+    
     app.register_blueprint(auth_bp, url_prefix='/api/auth')
+    app.register_blueprint(ml_bp, url_prefix='/api/ml')  # Register ML routes
     
     return app

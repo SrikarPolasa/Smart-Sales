@@ -17,6 +17,7 @@ const Navbar = () => {
           <>
             <span className="welcome-text">Welcome, {user.name}</span>
             <Link to="/dashboard" className="nav-button dashboard-btn">Dashboard</Link>
+            <Link to="/prediction" className="nav-button prediction-btn">Sales Prediction</Link>
             <button onClick={handleLogout} className="nav-button logout-btn">
               Logout
             </button>
