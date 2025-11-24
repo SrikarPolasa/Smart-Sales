@@ -1,4 +1,4 @@
-# SmartSales - Full-Stack Authentication System
+# SmartSales - Full-Stack Sales Analysis and Prediction System
 
 A modern full-stack application with React frontend, Flask backend, Redis caching, and MongoDB storage.
 
