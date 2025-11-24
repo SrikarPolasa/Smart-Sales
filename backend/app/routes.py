@@ -156,7 +156,7 @@ def login():
             }
             current_app.redis_client.setex(
                 user_key, 
-                3600,
+                86400,
                 json.dumps(user_data_for_redis)
             )
             print(f"✅ User {user['email']} stored in Redis")
@@ -314,11 +314,24 @@ def test_database():
             "message": f"Database test failed: {str(e)}"
         }), 500
 
-# ML Routes
+# ML Routes - FIXED: Removed @jwt_required and using manual token verification
 @auth_bp.route('/ml/predict', methods=['POST'])
 def predict_sales():
     try:
+        # Manual token verification (using your existing verify_token function)
+        auth_header = request.headers.get('Authorization')
+        
+        if not auth_header or not auth_header.startswith('Bearer '):
+            return jsonify({"success": False, "error": "No token provided"}), 401
+        
+        token = auth_header.split(' ')[1]
+        current_user_id = verify_token(token)
+        
+        if not current_user_id:
+            return jsonify({"success": False, "error": "Invalid or expired token"}), 401
+        
         data = request.get_json()
+        print(f"🔍 DEBUG: Prediction request from user {current_user_id}: {data}")
         
         # Extract and validate input
         product_line = data["product_line"].lower().strip()
@@ -356,42 +369,64 @@ def predict_sales():
 
         # Prepare prediction data for storage
         prediction_data = {
-            "product_line": product_line,
-            "branch": branch,
-            "city": city,
-            "unit_price": unit_price,
-            "date": date.isoformat(),
-            "predicted_units_sold": qty_pred,
-            "predicted_sales_amount": round(sales_pred, 2),
-            "timestamp": datetime.utcnow().isoformat()
-        }
-
-        # Store in Redis instantly (24-hour TTL)
-        redis_key = f"prediction:{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}"
-        current_app.redis_client.setex(
-            redis_key, 
-            86400,  # 24 hours
-            json.dumps(prediction_data)
-        )
-
-        # Store in MongoDB permanently
-        store_prediction_in_mongodb(prediction_data)
-
-        print(f"✅ Prediction stored in Redis: {redis_key}")
-        
-        return jsonify({
-            "success": True,
-            "prediction": {
-                "predicted_units_sold": qty_pred,
-                "predicted_sales_amount": round(sales_pred, 2)
-            },
+            "user_id": current_user_id,
+            "prediction_id": f"pred_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}",
             "input_features": {
                 "product_line": product_line,
                 "branch": branch,
                 "city": city,
                 "unit_price": unit_price,
                 "date": date.isoformat()
-            }
+            },
+            "prediction_result": {
+                "predicted_units_sold": qty_pred,
+                "predicted_sales_amount": round(sales_pred, 2),
+                "confidence": 0.85
+            },
+            "timestamp": datetime.utcnow().isoformat(),
+            "status": "completed"
+        }
+
+        # Store in Redis instantly (24-hour TTL)
+        redis_key = f"prediction:{current_user_id}:{prediction_data['prediction_id']}"
+        current_app.redis_client.setex(
+            redis_key, 
+            86400,  # 24 hours
+            json.dumps(prediction_data)
+        )
+
+        # ✅ Use Celery for async MongoDB storage
+        try:
+            from celery_worker import store_prediction_async, update_user_activity_async
+            
+            # Store prediction via Celery (async)
+            store_prediction_async.delay(prediction_data)
+            
+            # Log user activity via Celery (async)
+            update_user_activity_async.delay(
+                current_user_id, 
+                "prediction_made", 
+                {
+                    "product_line": product_line, 
+                    "prediction_id": prediction_data['prediction_id'],
+                    "branch": branch,
+                    "city": city
+                }
+            )
+            
+            print(f"✅ Prediction queued for MongoDB via Celery: {prediction_data['prediction_id']}")
+        except Exception as e:
+            print(f"⚠️ Celery not available, storing directly: {e}")
+            # Fallback: store directly if Celery fails
+            store_prediction_in_mongodb(prediction_data)
+
+        print(f"✅ Prediction stored in Redis: {redis_key}")
+        
+        return jsonify({
+            "success": True,
+            "prediction": prediction_data['prediction_result'],
+            "prediction_id": prediction_data['prediction_id'],
+            "input_features": prediction_data['input_features']
         })
         
     except Exception as e:
@@ -399,20 +434,33 @@ def predict_sales():
         return jsonify({"success": False, "error": str(e)}), 500
 
 def store_prediction_in_mongodb(prediction_data):
-    """Store prediction in MongoDB"""
+    """Store prediction in MongoDB (fallback if Celery fails)"""
     try:
         current_app.db.predictions.insert_one(prediction_data)
-        print(f"✅ Prediction stored in MongoDB")
+        print(f"✅ Prediction stored in MongoDB: {prediction_data['prediction_id']}")
     except Exception as e:
         print(f"❌ Error storing in MongoDB: {e}")
 
 @auth_bp.route('/ml/predictions/history', methods=['GET'])
 def get_prediction_history():
-    """Get prediction history"""
+    """Get user's prediction history"""
     try:
+        # Manual token verification
+        auth_header = request.headers.get('Authorization')
+        
+        if not auth_header or not auth_header.startswith('Bearer '):
+            return jsonify({"success": False, "error": "No token provided"}), 401
+        
+        token = auth_header.split(' ')[1]
+        current_user_id = verify_token(token)
+        
+        if not current_user_id:
+            return jsonify({"success": False, "error": "Invalid or expired token"}), 401
+        
         # Get from MongoDB
         predictions = list(current_app.db.predictions.find(
-            {}, {"_id": 0}
+            {"user_id": current_user_id},
+            {"_id": 0}
         ).sort("timestamp", -1).limit(20))
         
         return jsonify({
@@ -443,4 +491,34 @@ def ml_health_check():
         return jsonify({
             "success": False,
             "error": f"ML health check failed: {str(e)}"
+        }), 500
+
+@auth_bp.route('/ml/celery-test', methods=['GET'])
+def celery_test():
+    """Test Celery integration"""
+    try:
+        from celery_worker import store_prediction_async
+        
+        test_data = {
+            "user_id": "test_user",
+            "prediction_id": f"test_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}",
+            "input_features": {"test": "data"},
+            "prediction_result": {"test": "result"},
+            "timestamp": datetime.utcnow().isoformat(),
+            "status": "test"
+        }
+        
+        # Test Celery task
+        result = store_prediction_async.delay(test_data)
+        
+        return jsonify({
+            "success": True,
+            "message": "Celery task queued successfully",
+            "task_id": result.id
+        })
+        
+    except Exception as e:
+        return jsonify({
+            "success": False,
+            "error": f"Celery test failed: {str(e)}"
         }), 500

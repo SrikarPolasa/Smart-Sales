@@ -1,0 +1,7 @@
+Redis & MongoDB: docker compose up -d
+
+Backend: python run.py
+
+Frontend: npm run dev
+
+Celery Worker: celery -A celery_worker.celery worker --loglevel=info --pool=solo

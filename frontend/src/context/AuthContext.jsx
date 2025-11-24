@@ -17,13 +17,18 @@ export const AuthProvider = ({ children }) => {
   // ✅ IMPORTANT: This points to your Flask backend
   const API_BASE = 'http://localhost:5000/api/auth';
 
+  // Get token from localStorage
+  const getToken = () => {
+    return localStorage.getItem('token');
+  };
+
   useEffect(() => {
     checkAuthStatus();
   }, []);
 
   const checkAuthStatus = async () => {
     try {
-      const token = localStorage.getItem('token');
+      const token = getToken();
       if (token) {
         console.log('🔍 Checking auth status with token...');
         const response = await fetch(`${API_BASE}/verify`, {
@@ -113,8 +118,10 @@ export const AuthProvider = ({ children }) => {
     setUser(null);
   };
 
+  // ✅ ADD TOKEN TO THE CONTEXT VALUE
   const value = {
     user,
+    token: getToken(), // This will get the current token from localStorage
     login,
     signup,
     logout,

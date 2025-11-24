@@ -8,6 +8,7 @@ import json
 import os
 import joblib
 from datetime import timedelta
+from celery import Celery
 
 def create_app():
     app = Flask(__name__)
@@ -28,18 +29,35 @@ def create_app():
     app.config['JWT_ACCESS_TOKEN_EXPIRES'] = timedelta(hours=1)
     jwt = JWTManager(app)
     
+    # Celery Configuration
+    app.config['CELERY_BROKER_URL'] = 'redis://localhost:6379/0'
+    app.config['CELERY_RESULT_BACKEND'] = 'redis://localhost:6379/0'
+    
+    # Initialize Celery
+    celery = Celery(
+        app.import_name,
+        broker=app.config['CELERY_BROKER_URL'],
+        backend=app.config['CELERY_RESULT_BACKEND']
+    )
+    celery.conf.update(app.config)
+    
+    # Make Celery available to the app
+    app.celery = celery
+    
     # MongoDB connection
     try:
         client = MongoClient(
             app.config['MONGO_URI'],
-            serverSelectionTimeoutMS=5000,
-            authSource='authapp'
+            serverSelectionTimeoutMS=5000
         )
         
         # Test the connection
         client.admin.command('ping')
-        app.db = client.get_database()
-        print("✅ MongoDB connected successfully to:", app.config['MONGO_URI'])
+        
+        # ✅ EXPLICITLY SPECIFY THE DATABASE NAME
+        app.db = client['authapp']  # or whatever your database name is
+        
+        print("✅ MongoDB connected successfully to database: authapp")
         
     except Exception as e:
         print(f"❌ MongoDB connection failed: {e}")
@@ -85,9 +103,6 @@ def create_app():
     
     # Register blueprints
     from app.routes import auth_bp
-    from app.ml_routes import ml_bp  # Add ML routes
-    
     app.register_blueprint(auth_bp, url_prefix='/api/auth')
-    app.register_blueprint(ml_bp, url_prefix='/api/ml')  # Register ML routes
     
     return app

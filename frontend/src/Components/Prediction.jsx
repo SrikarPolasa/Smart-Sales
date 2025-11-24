@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useAuth } from '../context/AuthContext';  // Changed from AuthContext to useAuth
+import { useAuth } from '../context/AuthContext';
 import './Prediction.css';
 
 const Prediction = () => {
@@ -14,7 +14,7 @@ const Prediction = () => {
     const [prediction, setPrediction] = useState(null);
     const [loading, setLoading] = useState(false);
     const [predictionHistory, setPredictionHistory] = useState([]);
-    const { token } = useAuth();  // Using useAuth instead of useContext(AuthContext)
+    const { token, user } = useAuth();
 
     const productLines = [
         'electronic accessories',
@@ -25,12 +25,23 @@ const Prediction = () => {
         'sports and travel'
     ];
 
-    const branches = ['A', 'B', 'C'];
-    const cities = ['Yangon', 'Mandalay', 'Naypyitaw'];
+    const branches = [
+        { value: 'a', label: 'Cairo' },
+        { value: 'b', label: 'Alexandria' }, 
+        { value: 'c', label: 'Giza' }
+    ];
+
+    const cities = [
+        { value: 'yangon', label: 'Yangon' },
+        { value: 'mandalay', label: 'Mandalay' },
+        { value: 'naypyitaw', label: 'Naypyitaw' }
+    ];
 
     useEffect(() => {
-        fetchPredictionHistory();
-    }, []);
+        if (token) {
+            fetchPredictionHistory();
+        }
+    }, [token]);
 
     const fetchPredictionHistory = async () => {
         try {
@@ -39,9 +50,10 @@ const Prediction = () => {
                     'Authorization': `Bearer ${token}`
                 }
             });
+            
             const data = await response.json();
             if (data.success) {
-                setPredictionHistory(data.predictions);
+                setPredictionHistory(data.predictions || []);
             }
         } catch (error) {
             console.error('Error fetching prediction history:', error);
@@ -73,7 +85,7 @@ const Prediction = () => {
             
             if (data.success) {
                 setPrediction(data.prediction);
-                fetchPredictionHistory(); // Refresh history
+                fetchPredictionHistory();
             } else {
                 alert('Prediction failed: ' + data.error);
             }
@@ -89,98 +101,52 @@ const Prediction = () => {
         <div className="prediction-container">
             <div className="prediction-header">
                 <h2>AI Sales Prediction</h2>
-                <p>Predict sales and quantities for different product lines</p>
+                <p>Welcome, {user?.name}! Predict sales for your business</p>
             </div>
 
             <div className="prediction-content">
                 <form onSubmit={handlePredict} className="prediction-form">
-                    <div className="form-row">
-                        <div className="form-group">
-                            <label>Product Line:</label>
-                            <select
-                                name="product_line"
-                                value={formData.product_line}
-                                onChange={handleInputChange}
-                                required
-                            >
-                                {productLines.map(pl => (
-                                    <option key={pl} value={pl}>
-                                        {pl.charAt(0).toUpperCase() + pl.slice(1)}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-
-                        <div className="form-group">
-                            <label>Branch:</label>
-                            <select
-                                name="branch"
-                                value={formData.branch}
-                                onChange={handleInputChange}
-                                required
-                            >
-                                <option value="">Select Branch</option>
-                                {branches.map(branch => (
-                                    <option key={branch} value={branch.toLowerCase()}>
-                                        Branch {branch}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
+                    <div className="form-group">
+                        <label>Product Line:</label>
+                        <select name="product_line" value={formData.product_line} onChange={handleInputChange} required>
+                            {productLines.map(pl => (
+                                <option key={pl} value={pl}>{pl.charAt(0).toUpperCase() + pl.slice(1)}</option>
+                            ))}
+                        </select>
                     </div>
 
-                    <div className="form-row">
-                        <div className="form-group">
-                            <label>City:</label>
-                            <select
-                                name="city"
-                                value={formData.city}
-                                onChange={handleInputChange}
-                                required
-                            >
-                                <option value="">Select City</option>
-                                {cities.map(city => (
-                                    <option key={city} value={city.toLowerCase()}>
-                                        {city}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
+                    <div className="form-group">
+                        <label>Branch:</label>
+                        <select name="branch" value={formData.branch} onChange={handleInputChange} required>
+                            <option value="">Select Branch</option>
+                            {branches.map(branch => (
+                                <option key={branch.value} value={branch.value}>{branch.label}</option>
+                            ))}
+                        </select>
+                    </div>
 
-                        <div className="form-group">
-                            <label>Unit Price ($):</label>
-                            <input
-                                type="number"
-                                step="0.01"
-                                name="unit_price"
-                                value={formData.unit_price}
-                                onChange={handleInputChange}
-                                placeholder="Enter unit price"
-                                required
-                            />
-                        </div>
+                    <div className="form-group">
+                        <label>City:</label>
+                        <select name="city" value={formData.city} onChange={handleInputChange} required>
+                            <option value="">Select City</option>
+                            {cities.map(city => (
+                                <option key={city.value} value={city.value}>{city.label}</option>
+                            ))}
+                        </select>
+                    </div>
+
+                    <div className="form-group">
+                        <label>Unit Price ($):</label>
+                        <input type="number" step="0.01" name="unit_price" value={formData.unit_price} onChange={handleInputChange} placeholder="Enter unit price" required />
                     </div>
 
                     <div className="form-group">
                         <label>Date:</label>
-                        <input
-                            type="date"
-                            name="date"
-                            value={formData.date}
-                            onChange={handleInputChange}
-                            required
-                        />
+                        <input type="date" name="date" value={formData.date} onChange={handleInputChange} required />
                     </div>
 
                     <button type="submit" disabled={loading} className="predict-btn">
-                        {loading ? (
-                            <>
-                                <span className="spinner"></span>
-                                Predicting...
-                            </>
-                        ) : (
-                            'Predict Sales'
-                        )}
+                        {loading ? 'Predicting...' : 'Predict Sales'}
                     </button>
                 </form>
 
@@ -189,41 +155,17 @@ const Prediction = () => {
                         <h3>🎯 Prediction Results</h3>
                         <div className="result-card">
                             <div className="result-item">
-                                <span className="label">Predicted Units Sold:</span>
-                                <span className="value highlight">{prediction.predicted_units_sold}</span>
+                                <span>Predicted Units Sold:</span>
+                                <strong>{prediction.predicted_units_sold}</strong>
                             </div>
                             <div className="result-item">
-                                <span className="label">Predicted Sales Amount:</span>
-                                <span className="value highlight">${prediction.predicted_sales_amount?.toLocaleString()}</span>
-                            </div>
-                            <div className="result-item">
-                                <span className="label">Confidence:</span>
-                                <span className="value">{(prediction.confidence * 100).toFixed(1)}%</span>
+                                <span>Predicted Sales Amount:</span>
+                                <strong>${prediction.predicted_sales_amount}</strong>
                             </div>
                         </div>
                     </div>
                 )}
             </div>
-
-            {predictionHistory.length > 0 && (
-                <div className="prediction-history">
-                    <h3>📊 Prediction History</h3>
-                    <div className="history-list">
-                        {predictionHistory.map((pred, index) => (
-                            <div key={index} className="history-card">
-                                <div className="history-header">
-                                    <span className="product">{pred.input_features.product_line}</span>
-                                    <span className="date">{new Date(pred.timestamp).toLocaleDateString()}</span>
-                                </div>
-                                <div className="history-details">
-                                    <span>Units: {pred.prediction_result.predicted_units_sold}</span>
-                                    <span>Sales: ${pred.prediction_result.predicted_sales_amount}</span>
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                </div>
-            )}
         </div>
     );
 };
