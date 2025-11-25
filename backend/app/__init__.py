@@ -9,6 +9,7 @@ import os
 import joblib
 from datetime import timedelta
 from celery import Celery
+from app.email_service import mail  # NEW: Import email service
 
 def create_app():
     app = Flask(__name__)
@@ -43,6 +44,9 @@ def create_app():
     
     # Make Celery available to the app
     app.celery = celery
+    
+    # NEW: Initialize Flask-Mail
+    mail.init_app(app)
     
     # MongoDB connection
     try:

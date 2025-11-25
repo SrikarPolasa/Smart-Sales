@@ -1,6 +1,7 @@
 import jwt
 from datetime import datetime, timedelta
 from config import Config
+import secrets  # NEW: For OTP generation
 
 def generate_token(user_id):
     payload = {
@@ -24,3 +25,7 @@ def validate_email(email):
 
 def validate_password(password):
     return len(password) >= 6
+
+# NEW: Generate OTP (ONLY ADDITION - NO CHANGES TO EXISTING CODE)
+def generate_otp(length=6):
+    return ''.join(secrets.choice('0123456789') for _ in range(length))

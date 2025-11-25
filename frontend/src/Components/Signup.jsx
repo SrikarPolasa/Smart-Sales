@@ -46,7 +46,12 @@ const Signup = () => {
     const result = await signup(formData.name, formData.email, formData.password);
 
     if (result.success) {
-      navigate('/dashboard');
+      // NEW: Redirect to OTP verification instead of dashboard
+      if (result.message.includes('verification code')) {
+        navigate('/verify-otp', { state: { email: formData.email } });
+      } else {
+        navigate('/dashboard');
+      }
     } else {
       setError(result.message);
     }

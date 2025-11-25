@@ -1,12 +1,41 @@
 from flask import Blueprint, request, jsonify, current_app
 from app.models import User
-from app.utils import generate_token, verify_token, validate_email, validate_password
-from datetime import datetime
+from app.utils import generate_token, verify_token, validate_email, validate_password, generate_otp
+from app.email_service import send_verification_email, send_password_reset_email
+from bson import ObjectId
+from datetime import datetime, timedelta
+import bcrypt
+from functools import wraps
 import json
 import pandas as pd
 
 auth_bp = Blueprint('auth', __name__)
 
+# Token required decorator (for new routes)
+def token_required(f):
+    @wraps(f)
+    def decorated(*args, **kwargs):
+        token = None
+        if 'Authorization' in request.headers:
+            token = request.headers['Authorization'].split(" ")[1]
+        
+        if not token:
+            return jsonify({'message': 'Token is missing!'}), 401
+        
+        try:
+            user_id = verify_token(token)
+            if not user_id:
+                return jsonify({'message': 'Token is invalid!'}), 401
+            current_user = current_app.db.users.find_one({"_id": ObjectId(user_id)})
+            if not current_user:
+                 return jsonify({'message': 'User not found!'}), 401
+        except Exception as e:
+            return jsonify({'message': 'Token is invalid!'}), 401
+            
+        return f(current_user, *args, **kwargs)
+    return decorated
+
+# YOUR EXISTING ROUTES (unchanged)
 @auth_bp.route('/health', methods=['GET'])
 def health_check():
     return jsonify({
@@ -52,8 +81,31 @@ def signup():
                 "message": "Password must be at least 6 characters long"
             }), 400
         
-        # Create user
         user_model = User(current_app.db)
+        existing_user = user_model.find_by_email(email)
+        
+        if existing_user:
+            if existing_user.get('verified'):
+                return jsonify({"success": False, "message": "User already exists with this email"}), 400
+            else:
+                # User exists but not verified - Resend OTP
+                otp = generate_otp()
+                otp_exp = datetime.utcnow() + timedelta(minutes=10)
+                
+                current_app.db.users.update_one(
+                    {"_id": ObjectId(existing_user["_id"])},
+                    {"$set": {"otp": otp, "otp_exp": otp_exp, "name": name, "password": bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')}}
+                )
+                
+                send_verification_email(email, otp)
+                
+                return jsonify({
+                    "success": True, 
+                    "message": "Account exists but not verified. A new verification code has been sent.",
+                    "email": email
+                }), 200
+
+        # Create new user
         user, error = user_model.create_user(name, email, password)
         
         if error:
@@ -62,7 +114,20 @@ def signup():
                 "message": error
             }), 400
         
-        # ✅ STORE IN REDIS FIRST
+        # Generate OTP for verification
+        otp = generate_otp()
+        otp_exp = datetime.utcnow() + timedelta(minutes=10)
+
+        # Save OTP to user
+        current_app.db.users.update_one(
+            {"_id": ObjectId(user["_id"])},
+            {"$set": {"otp": otp, "otp_exp": otp_exp}}
+        )
+
+        # Send verification email
+        send_verification_email(email, otp)
+        
+        # ✅ YOUR REDIS STORAGE (unchanged flow)
         try:
             user_key = f"user:{user['_id']}"
             user_data_for_redis = {
@@ -80,14 +145,10 @@ def signup():
         except Exception as e:
             print(f"Redis signup error: {e}")
         
-        # Generate token
-        token = generate_token(user['_id'])
-        
         return jsonify({
             "success": True,
-            "message": "Account created successfully!",
-            "token": token,
-            "user": user
+            "message": "Account created successfully! Please check your email for verification code.",
+            "email": email  # Return email for OTP verification
         }), 201
         
     except Exception as e:
@@ -142,10 +203,14 @@ def login():
                 "message": "Invalid email or password"
             }), 400
         
+        # Check if verified
+        if not user.get('verified', False):
+            return jsonify({"success": False, "message": "Email not verified. Please verify your account."}), 403
+
         # Remove password from user data
         user.pop('password', None)
         
-        # ✅ STORE IN REDIS
+        # ✅ YOUR REDIS STORAGE (unchanged flow)
         try:
             user_key = f"user:{user['_id']}"
             user_data_for_redis = {
@@ -180,6 +245,191 @@ def login():
             "message": "Server error during login"
         }), 500
 
+# NEW AUTHENTICATION ROUTES
+@auth_bp.route('/verify-otp', methods=['POST'])
+def verify_otp():
+    try:
+        data = request.get_json()
+        email = data.get('email')
+        otp = data.get('otp')
+
+        if not email or not otp:
+             return jsonify({"success": False, "message": "Email and OTP are required"}), 400
+
+        user_model = User(current_app.db)
+        user = user_model.find_by_email(email)
+
+        if not user:
+             return jsonify({"success": False, "message": "User not found"}), 404
+        
+        # Check OTP
+        if user.get('otp') != otp:
+             return jsonify({"success": False, "message": "Invalid OTP"}), 400
+             
+        # Check Expiry
+        if user.get('otp_exp') and user.get('otp_exp') < datetime.utcnow():
+             return jsonify({"success": False, "message": "OTP has expired"}), 400
+
+        # Mark verified and clear OTP
+        current_app.db.users.update_one(
+            {"email": email},
+            {"$set": {"verified": True}, "$unset": {"otp": "", "otp_exp": ""}}
+        )
+
+        # Generate token for auto-login
+        token = generate_token(str(user['_id']))
+
+        # ✅ STORE IN REDIS after verification (your flow)
+        try:
+            user_key = f"user:{user['_id']}"
+            user_data_for_redis = {
+                "user_id": user['_id'],
+                "email": user['email'],
+                "name": user.get('name', ''),
+                "verified_time": datetime.utcnow().isoformat()
+            }
+            current_app.redis_client.setex(
+                user_key, 
+                86400,
+                json.dumps(user_data_for_redis)
+            )
+            print(f"✅ Verified user {user['email']} stored in Redis")
+        except Exception as e:
+            print(f"Redis verification error: {e}")
+
+        return jsonify({
+            "success": True, 
+            "message": "Email verified successfully!",
+            "token": token,
+            "user": {
+                "id": str(user['_id']),
+                "name": user['name'],
+                "email": user['email']
+            }
+        })
+    
+    except Exception as e:
+        print("Verification error:", e)
+        return jsonify({"success": False, "message": "Server error"}), 500
+
+@auth_bp.route('/forgot-password', methods=['POST'])
+def forgot_password():
+    try:
+        data = request.get_json()
+        email = data.get('email', '').strip().lower()
+        
+        if not email:
+            return jsonify({"success": False, "message": "Email is required"}), 400
+            
+        user_model = User(current_app.db)
+        user = user_model.find_by_email(email)
+        
+        if not user:
+            # Don't reveal that user doesn't exist
+            return jsonify({"success": True, "message": "If your email is registered, you will receive a reset code."}), 200
+            
+        otp = generate_otp()
+        otp_exp = datetime.utcnow() + timedelta(minutes=10)
+        
+        current_app.db.users.update_one(
+            {"email": email},
+            {"$set": {"otp": otp, "otp_exp": otp_exp}}
+        )
+        
+        send_password_reset_email(email, otp)
+        
+        return jsonify({"success": True, "message": "If your email is registered, you will receive a reset code."}), 200
+        
+    except Exception as e:
+        print(f"Forgot password error: {e}")
+        return jsonify({"success": False, "message": "Server error"}), 500
+
+@auth_bp.route('/reset-password', methods=['POST'])
+def reset_password():
+    try:
+        data = request.get_json()
+        email = data.get('email')
+        otp = data.get('otp')
+        new_password = data.get('password')
+        
+        if not email or not otp or not new_password:
+            return jsonify({"success": False, "message": "Missing fields"}), 400
+            
+        if len(new_password) < 6:
+            return jsonify({"success": False, "message": "Password must be at least 6 characters"}), 400
+            
+        user_model = User(current_app.db)
+        user = user_model.find_by_email(email)
+        
+        if not user:
+             return jsonify({"success": False, "message": "User not found"}), 404
+             
+        # Check OTP
+        if user.get('otp') != otp:
+             return jsonify({"success": False, "message": "Invalid OTP"}), 400
+             
+        # Check Expiry
+        if user.get('otp_exp') and user.get('otp_exp') < datetime.utcnow():
+             return jsonify({"success": False, "message": "OTP has expired"}), 400
+            
+        # Update password and clear OTP
+        hashed_password = bcrypt.hashpw(new_password.encode('utf-8'), bcrypt.gensalt())
+        
+        current_app.db.users.update_one(
+            {"email": email},
+            {"$set": {"password": hashed_password.decode('utf-8')}, "$unset": {"otp": "", "otp_exp": ""}}
+        )
+        
+        return jsonify({"success": True, "message": "Password has been reset successfully. You can now login."}), 200
+        
+    except Exception as e:
+        print(f"Reset password error: {e}")
+        return jsonify({"success": False, "message": "Server error"}), 500
+
+@auth_bp.route('/change-password', methods=['POST'])
+@token_required
+def change_password(current_user):
+    try:
+        data = request.get_json()
+        current_password = data.get('currentPassword')
+        new_password = data.get('newPassword')
+        
+        if not current_password or not new_password:
+            return jsonify({"success": False, "message": "Missing fields"}), 400
+            
+        if not bcrypt.checkpw(current_password.encode('utf-8'), current_user['password'].encode('utf-8')): 
+             return jsonify({"success": False, "message": "Incorrect current password"}), 400
+             
+        if len(new_password) < 6:
+             return jsonify({"success": False, "message": "New password must be at least 6 characters"}), 400
+             
+        hashed_password = bcrypt.hashpw(new_password.encode('utf-8'), bcrypt.gensalt())
+        
+        current_app.db.users.update_one(
+            {"_id": current_user["_id"]},
+            {"$set": {"password": hashed_password.decode('utf-8')}}
+        )
+        
+        return jsonify({"success": True, "message": "Password changed successfully"}), 200
+    except Exception as e:
+        return jsonify({"success": False, "message": str(e)}), 500
+
+@auth_bp.route('/delete-account', methods=['DELETE'])
+@token_required
+def delete_account(current_user):
+    try:
+        # Delete the user
+        result = current_app.db.users.delete_one({"_id": current_user["_id"]})
+        
+        if result.deleted_count == 1:
+            return jsonify({"success": True, "message": "Account deleted successfully"}), 200
+        else:
+            return jsonify({"success": False, "message": "User not found"}), 404
+            
+    except Exception as e:
+        return jsonify({"success": False, "message": str(e)}), 500
+
+# YOUR EXISTING ROUTES (unchanged)
 @auth_bp.route('/verify', methods=['GET'])
 def verify_token_route():
     try:
@@ -314,7 +564,7 @@ def test_database():
             "message": f"Database test failed: {str(e)}"
         }), 500
 
-# ML Routes - FIXED: Removed @jwt_required and using manual token verification
+# YOUR ML ROUTES (COMPLETELY UNCHANGED - KEPT EXACTLY AS IS)
 @auth_bp.route('/ml/predict', methods=['POST'])
 def predict_sales():
     try:

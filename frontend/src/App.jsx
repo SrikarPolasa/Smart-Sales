@@ -6,6 +6,14 @@ import Login from './Components/Login';
 import Signup from './Components/Signup';
 import Home from './Components/Home';
 import Prediction from './Components/Prediction';
+import VerifyOtp from './Components/VerifyOtp';
+import ForgotPassword from './Components/ForgotPassword';
+import ResetPassword from './Components/ResetPassword';
+import ProfileSettings from './Components/ProfileSettings';
+import AccountSettings from './Components/AccountSettings';
+import Notifications from './Components/Notifications';
+import HelpSupport from './Components/HelpSupport';
+import AboutUs from './Components/AboutUs';
 
 // Dashboard Component
 const Dashboard = () => {
@@ -157,6 +165,13 @@ function App() {
               <Route path="/" element={<Home />} />
               <Route path="/login" element={<Login />} />
               <Route path="/signup" element={<Signup />} />
+              <Route path="/verify-otp" element={<VerifyOtp />} />
+              <Route path="/forgot-password" element={<ForgotPassword />} />
+              <Route path="/reset-password" element={<ResetPassword />} />
+              <Route path="/help" element={<HelpSupport />} />
+              <Route path="/about" element={<AboutUs />} />
+              
+              {/* Protected Routes */}
               <Route 
                 path="/dashboard" 
                 element={
@@ -170,6 +185,30 @@ function App() {
                 element={
                   <ProtectedRoute>
                     <Prediction />
+                  </ProtectedRoute>
+                } 
+              />
+              <Route 
+                path="/profile" 
+                element={
+                  <ProtectedRoute>
+                    <ProfileSettings />
+                  </ProtectedRoute>
+                } 
+              />
+              <Route 
+                path="/account" 
+                element={
+                  <ProtectedRoute>
+                    <AccountSettings />
+                  </ProtectedRoute>
+                } 
+              />
+              <Route 
+                path="/notifications" 
+                element={
+                  <ProtectedRoute>
+                    <Notifications />
                   </ProtectedRoute>
                 } 
               />

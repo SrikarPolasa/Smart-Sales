@@ -14,13 +14,16 @@ class User:
         # Hash password
         hashed_password = bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt())
         
-        # Create user document
+        # Create user document WITH NEW FIELDS
         user_data = {
             "name": name,
             "email": email,
             "password": hashed_password.decode('utf-8'),
             "created_at": datetime.utcnow(),
-            "updated_at": datetime.utcnow()
+            "updated_at": datetime.utcnow(),
+            "verified": False,  # NEW: Email verification status
+            "otp": None,       # NEW: For OTP verification
+            "otp_exp": None    # NEW: OTP expiration
         }
         
         result = self.collection.insert_one(user_data)

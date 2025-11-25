@@ -42,7 +42,12 @@ const Login = () => {
     if (result.success) {
       navigate('/dashboard');
     } else {
-      setError(result.message);
+      // NEW: Handle unverified user
+      if (result.message === "Email not verified. Please verify your account.") {
+        navigate('/verify-otp', { state: { email: formData.email } });
+      } else {
+        setError(result.message);
+      }
     }
 
     setLoading(false);
@@ -96,6 +101,11 @@ const Login = () => {
 
           <p className="switch">
             Don't have an account? <Link to="/signup">Signup</Link>
+          </p>
+
+          {/* NEW: Forgot password link */}
+          <p className="switch" style={{ marginTop: '10px' }}>
+            <Link to="/forgot-password">Forgot your password?</Link>
           </p>
         </form>
       </div>
