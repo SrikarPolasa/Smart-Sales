@@ -522,3 +522,21 @@ def celery_test():
             "success": False,
             "error": f"Celery test failed: {str(e)}"
         }), 500
+
+# DEBUG ROUTE - Check what branches the ML model actually knows
+@auth_bp.route('/ml/debug-branches', methods=['GET'])
+def debug_branches():
+    """Check what branches the ML model actually recognizes"""
+    try:
+        branch_encoder = current_app.ml_encoders['branch']
+        city_encoder = current_app.ml_encoders['city']
+        product_encoder = current_app.ml_encoders['product_line']
+        
+        return jsonify({
+            "success": True,
+            "known_branches": branch_encoder.classes_.tolist(),
+            "known_cities": city_encoder.classes_.tolist(),
+            "known_product_lines": product_encoder.classes_.tolist()
+        })
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)})

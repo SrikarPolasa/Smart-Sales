@@ -26,16 +26,16 @@ const Prediction = () => {
     ];
 
     const branches = [
-        { value: 'a', label: 'Cairo' },
-        { value: 'b', label: 'Alexandria' }, 
-        { value: 'c', label: 'Giza' }
+    { value: 'alex', label: 'Alex' },
+    { value: 'cairo', label: 'Cairo' },
+    { value: 'giza', label: 'Giza' }
     ];
 
     const cities = [
-        { value: 'yangon', label: 'Yangon' },
-        { value: 'mandalay', label: 'Mandalay' },
-        { value: 'naypyitaw', label: 'Naypyitaw' }
-    ];
+    { value: 'yangon', label: 'Yangon' },
+    { value: 'mandalay', label: 'Mandalay' },
+    { value: 'naypyitaw', label: 'Naypyitaw' }
+    ];         
 
     useEffect(() => {
         if (token) {
