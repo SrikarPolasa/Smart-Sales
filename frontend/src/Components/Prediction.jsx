@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
+import API_BASE from '../config/api';
 import './Prediction.css';
 
 const Prediction = () => {
@@ -45,7 +46,7 @@ const Prediction = () => {
 
     const fetchPredictionHistory = async () => {
         try {
-            const response = await fetch('http://localhost:5000/api/auth/ml/predictions/history', {
+            const response = await fetch(`${API_BASE}/ml/predictions/history`, {
                 headers: {
                     'Authorization': `Bearer ${token}`
                 }
@@ -72,7 +73,7 @@ const Prediction = () => {
         setLoading(true);
         
         try {
-            const response = await fetch('http://localhost:5000/api/auth/ml/predict', {
+            const response = await fetch(`${API_BASE}/ml/predict`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',

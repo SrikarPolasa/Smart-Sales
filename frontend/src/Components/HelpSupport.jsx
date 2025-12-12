@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import API_BASE from '../config/api';
 
 const HelpSupport = () => {
   const [email, setEmail] = useState('');
@@ -12,7 +13,7 @@ const HelpSupport = () => {
     setStatus('');
 
     try {
-      const response = await fetch('http://localhost:5000/api/auth/contact', {
+      const response = await fetch(`${API_BASE}/contact`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'

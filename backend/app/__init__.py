@@ -30,9 +30,10 @@ def create_app():
     app.config['JWT_ACCESS_TOKEN_EXPIRES'] = timedelta(hours=1)
     jwt = JWTManager(app)
     
-    # Celery Configuration
-    app.config['CELERY_BROKER_URL'] = 'redis://localhost:6379/0'
-    app.config['CELERY_RESULT_BACKEND'] = 'redis://localhost:6379/0'
+    # Celery Configuration - use environment variable for Docker support
+    redis_url = os.environ.get('REDIS_URL', 'redis://localhost:6379/0')
+    app.config['CELERY_BROKER_URL'] = redis_url
+    app.config['CELERY_RESULT_BACKEND'] = redis_url
     
     # Initialize Celery
     celery = Celery(
@@ -68,17 +69,71 @@ def create_app():
         print("💡 Make sure MongoDB is running and credentials are correct")
         raise e
     
-    # Redis connection
+    # Redis connection - use environment variable for Docker support
     try:
-        app.redis_client = redis.Redis(host='localhost', port=6379, db=0, decode_responses=True)
+        redis_url = os.environ.get('REDIS_URL', 'redis://localhost:6379/0')
+        # Parse redis URL to get host and port
+        if redis_url.startswith('redis://'):
+            redis_parts = redis_url.replace('redis://', '').split(':')
+            redis_host = redis_parts[0]
+            redis_port = int(redis_parts[1].split('/')[0]) if len(redis_parts) > 1 else 6379
+        else:
+            redis_host = 'localhost'
+            redis_port = 6379
+        app.redis_client = redis.Redis(host=redis_host, port=redis_port, db=0, decode_responses=True)
         app.redis_client.ping()
-        print("✅ Redis connected successfully")
+        print(f"✅ Redis connected successfully to {redis_host}:{redis_port}")
     except Exception as e:
         print(f"❌ Redis connection failed: {e}")
     
     # Load ML Models
     app.ml_models = {}
     app.ml_encoders = {}
+    
+    # Helper function to fix XGBoost gpu_id attribute issue
+    def fix_xgboost_model(model):
+        """
+        Fix gpu_id attribute for models trained with older XGBoost versions.
+        This extracts just the booster and creates a wrapper for predictions.
+        """
+        import xgboost as xgb
+        import numpy as np
+        
+        try:
+            # Get the internal booster (which doesn't have gpu_id issues)
+            booster = model.get_booster()
+            
+            # Get feature names from the booster
+            feature_names = booster.feature_names
+            
+            # Create a minimal wrapper class that only uses the booster for predictions
+            class XGBWrapper:
+                def __init__(self, booster, feature_names):
+                    self._booster = booster
+                    self._feature_names = feature_names
+                    
+                def predict(self, X):
+                    # Convert to DMatrix for prediction with feature names
+                    if not isinstance(X, xgb.DMatrix):
+                        dmatrix = xgb.DMatrix(np.array(X), feature_names=self._feature_names)
+                    else:
+                        dmatrix = X
+                    return self._booster.predict(dmatrix)
+                    
+                def get_booster(self):
+                    return self._booster
+            
+            return XGBWrapper(booster, feature_names)
+            
+        except Exception as e:
+            print(f"⚠️ Could not wrap model: {e}, using original")
+            # Fallback: try to delete gpu_id if it exists
+            if hasattr(model, 'gpu_id'):
+                try:
+                    delattr(model, 'gpu_id')
+                except:
+                    pass
+            return model
     
     try:
         # Load encoders
@@ -94,9 +149,13 @@ def create_app():
         ]
         
         for category in product_categories:
+            qty_model = joblib.load(os.path.join(ml_models_path, f'product_models/{category}_qty.pkl'))
+            sales_model = joblib.load(os.path.join(ml_models_path, f'product_models/{category}_sales.pkl'))
+            
+            # Fix gpu_id attribute for XGBoost models
             app.ml_models[category] = {
-                'qty': joblib.load(os.path.join(ml_models_path, f'product_models/{category}_qty.pkl')),
-                'sales': joblib.load(os.path.join(ml_models_path, f'product_models/{category}_sales.pkl'))
+                'qty': fix_xgboost_model(qty_model),
+                'sales': fix_xgboost_model(sales_model)
             }
         
         print("✅ ML Models loaded successfully!")

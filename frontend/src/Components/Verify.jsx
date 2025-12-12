@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import API_BASE from '../config/api';
 
 export default function Verify() {
   const [message, setMessage] = useState("Verifying...");
@@ -8,7 +9,7 @@ export default function Verify() {
 
   useEffect(() => {
     async function verify() {
-      const res = await fetch(`http://localhost:5000/auth/verify/${token}`);
+      const res = await fetch(`${API_BASE.replace('/api/auth', '')}/auth/verify/${token}`);
       const json = await res.json();
       setMessage(json.message);
     }

@@ -8,8 +8,19 @@ import bcrypt
 from functools import wraps
 import json
 import pandas as pd
+import warnings
 
 auth_bp = Blueprint('auth', __name__)
+
+# Helper function to safely predict with XGBoost models (handles gpu_id deprecation)
+def safe_predict(model, X):
+    """
+    Safely make predictions with XGBoost models.
+    The model wrapper in __init__.py handles gpu_id compatibility.
+    """
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        return model.predict(X)
 
 # Token required decorator (for new routes)
 def token_required(f):
@@ -614,8 +625,8 @@ def predict_sales():
         qty_model = current_app.ml_models[category_key]['qty']
         sales_model = current_app.ml_models[category_key]['sales']
 
-        qty_pred = int(qty_model.predict(X)[0])
-        sales_pred = float(sales_model.predict(X)[0])
+        qty_pred = int(safe_predict(qty_model, X)[0])
+        sales_pred = float(safe_predict(sales_model, X)[0])
 
         # Prepare prediction data for storage
         prediction_data = {

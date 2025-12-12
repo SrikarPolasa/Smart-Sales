@@ -2,13 +2,18 @@ from celery import Celery
 from pymongo import MongoClient
 import redis
 import json
+import os
 from datetime import datetime
 
+# Get URLs from environment variables (Docker) or use localhost (development)
+REDIS_URL = os.environ.get('REDIS_URL', 'redis://localhost:6379/0')
+MONGO_URI = os.environ.get('MONGO_URI', 'mongodb://localhost:27017/')
+
 # Celery configuration
-celery = Celery('tasks', broker='redis://localhost:6379/0', backend='redis://localhost:6379/0')
+celery = Celery('tasks', broker=REDIS_URL, backend=REDIS_URL)
 
 # MongoDB connection
-client = MongoClient('mongodb://localhost:27017/')
+client = MongoClient(MONGO_URI)
 db = client.authapp
 
 @celery.task

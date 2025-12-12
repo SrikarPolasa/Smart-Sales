@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import API_BASE from '../config/api';
 
 const AccountSettings = () => {
   const [passwords, setPasswords] = useState({
@@ -30,7 +31,7 @@ const AccountSettings = () => {
 
     try {
       const token = localStorage.getItem('token');
-      const response = await fetch('http://localhost:5000/api/auth/change-password', {
+      const response = await fetch(`${API_BASE}/change-password`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -62,7 +63,7 @@ const AccountSettings = () => {
     if (window.confirm("Are you sure you want to permanently delete your account? This action cannot be undone.")) {
       try {
         const token = localStorage.getItem('token');
-        const response = await fetch('http://localhost:5000/api/auth/delete-account', {
+        const response = await fetch(`${API_BASE}/delete-account`, {
           method: 'DELETE',
           headers: {
             'Authorization': `Bearer ${token}`

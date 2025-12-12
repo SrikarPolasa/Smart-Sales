@@ -1,0 +1,81 @@
+version: '3.8'
+
+services:
+  # Redis for caching and Celery broker
+  redis:
+    image: redis:alpine
+    restart: always
+    networks:
+      - smart-sales-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # MongoDB database
+  mongodb:
+    image: mongo:latest
+    restart: always
+    command: ["--bind_ip_all"]
+    volumes:
+      - mongodb_data:/data/db
+    networks:
+      - smart-sales-network
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Flask Backend API with Gunicorn
+  backend:
+    build: ./backend
+    restart: always
+    environment:
+      - FLASK_ENV=production
+      - MONGO_URI=mongodb://mongodb:27017/authapp
+      - REDIS_URL=redis://redis:6379/0
+      - SECRET_KEY=${SECRET_KEY:-your-secret-key-change-me}
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY:-jwt-secret-change-me}
+    depends_on:
+      redis:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
+    networks:
+      - smart-sales-network
+
+  # Celery Worker for background ML tasks
+  celery:
+    build: ./backend
+    restart: always
+    command: celery -A celery_worker.celery worker --loglevel=info
+    environment:
+      - MONGO_URI=mongodb://mongodb:27017/authapp
+      - REDIS_URL=redis://redis:6379/0
+    depends_on:
+      redis:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
+    networks:
+      - smart-sales-network
+
+  # React Frontend with Nginx
+  frontend:
+    build: ./frontend
+    restart: always
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    networks:
+      - smart-sales-network
+
+networks:
+  smart-sales-network:
+    driver: bridge
+
+volumes:
+  mongodb_data:

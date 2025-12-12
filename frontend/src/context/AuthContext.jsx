@@ -1,4 +1,5 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
+import API_BASE from '../config/api';
 
 const AuthContext = createContext();
 
@@ -13,9 +14,6 @@ export const useAuth = () => {
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
-
-  // ✅ IMPORTANT: This points to your Flask backend
-  const API_BASE = 'http://localhost:5000/api/auth';
 
   // Get token from localStorage
   const getToken = () => {

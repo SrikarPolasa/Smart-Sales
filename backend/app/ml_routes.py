@@ -2,9 +2,22 @@ from flask import Blueprint, request, jsonify, current_app
 from flask_jwt_extended import jwt_required, get_jwt_identity
 import json
 import pandas as pd
+import warnings
 from datetime import datetime
 
 ml_bp = Blueprint('ml', __name__)
+
+# Helper function to safely predict with XGBoost models (handles gpu_id deprecation)
+def safe_predict(model, X):
+    """Safely make predictions with XGBoost models that may have deprecated gpu_id attribute."""
+    try:
+        if hasattr(model, 'gpu_id'):
+            delattr(model, 'gpu_id')
+    except Exception:
+        pass
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        return model.predict(X)
 
 @ml_bp.route('/api/ml/predict', methods=['POST'])
 @jwt_required()
@@ -44,8 +57,8 @@ def predict_sales():
         qty_model = current_app.ml_models[category_key]['qty']
         sales_model = current_app.ml_models[category_key]['sales']
 
-        qty_pred = int(qty_model.predict(X)[0])
-        sales_pred = float(sales_model.predict(X)[0])
+        qty_pred = int(safe_predict(qty_model, X)[0])
+        sales_pred = float(safe_predict(sales_model, X)[0])
 
         # Prepare prediction data for storage
         prediction_data = {
