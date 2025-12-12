@@ -115,125 +115,136 @@ const Sidebar = ({ isOpen, onClose }) => {
 
   return (
     <>
-      <div 
-        style={sidebarStyles.overlay} 
+      <div
+        style={sidebarStyles.overlay}
         onClick={onClose}
       ></div>
       <div style={sidebarStyles.sidebar}>
         <div style={sidebarStyles.header}>
-            <h3>Menu</h3>
-            <button 
-              style={sidebarStyles.closeBtn} 
-              onClick={onClose}
-            >
-              &times;
-            </button>
+          <h3>Menu</h3>
+          <button
+            style={sidebarStyles.closeBtn}
+            onClick={onClose}
+          >
+            &times;
+          </button>
         </div>
         <div style={sidebarStyles.content}>
-            {user && (
-                <div style={sidebarStyles.userSection}>
-                    <div style={sidebarStyles.avatar}>
-                        {user.name ? user.name.charAt(0).toUpperCase() : 'U'}
-                    </div>
-                    <div>
-                        <p style={sidebarStyles.name}>{user.name}</p>
-                        <p style={sidebarStyles.email}>{user.email}</p>
-                    </div>
-                </div>
-            )}
-            
-            <ul style={sidebarStyles.links}>
-                <li style={sidebarStyles.linkItem}>
-                  <Link 
-                    to="/dashboard" 
-                    onClick={onClose}
-                    style={sidebarStyles.link}
-                    onMouseEnter={(e) => e.target.style.background = '#f5f5f5'}
-                    onMouseLeave={(e) => e.target.style.background = ''}
-                  >
-                    Dashboard
-                  </Link>
-                </li>
-                <li style={sidebarStyles.linkItem}>
-                  <Link 
-                    to="/prediction" 
-                    onClick={onClose}
-                    style={sidebarStyles.link}
-                    onMouseEnter={(e) => e.target.style.background = '#f5f5f5'}
-                    onMouseLeave={(e) => e.target.style.background = ''}
-                  >
-                    Sales Prediction
-                  </Link>
-                </li>
-                <li style={sidebarStyles.linkItem}>
-                  <Link 
-                    to="/profile" 
-                    onClick={onClose}
-                    style={sidebarStyles.link}
-                    onMouseEnter={(e) => e.target.style.background = '#f5f5f5'}
-                    onMouseLeave={(e) => e.target.style.background = ''}
-                  >
-                    Profile Settings
-                  </Link>
-                </li>
-                <li style={sidebarStyles.linkItem}>
-                  <Link 
-                    to="/account" 
-                    onClick={onClose}
-                    style={sidebarStyles.link}
-                    onMouseEnter={(e) => e.target.style.background = '#f5f5f5'}
-                    onMouseLeave={(e) => e.target.style.background = ''}
-                  >
-                    Account Settings
-                  </Link>
-                </li>
-                <li style={sidebarStyles.linkItem}>
-                  <Link 
-                    to="/notifications" 
-                    onClick={onClose}
-                    style={sidebarStyles.link}
-                    onMouseEnter={(e) => e.target.style.background = '#f5f5f5'}
-                    onMouseLeave={(e) => e.target.style.background = ''}
-                  >
-                    Notifications
-                  </Link>
-                </li>
-                <li style={sidebarStyles.linkItem}>
-                  <Link 
-                    to="/help" 
-                    onClick={onClose}
-                    style={sidebarStyles.link}
-                    onMouseEnter={(e) => e.target.style.background = '#f5f5f5'}
-                    onMouseLeave={(e) => e.target.style.background = ''}
-                  >
-                    Help & Support
-                  </Link>
-                </li>
-                <li style={sidebarStyles.linkItem}>
-                  <Link 
-                    to="/about" 
-                    onClick={onClose}
-                    style={sidebarStyles.link}
-                    onMouseEnter={(e) => e.target.style.background = '#f5f5f5'}
-                    onMouseLeave={(e) => e.target.style.background = ''}
-                  >
-                    About Us
-                  </Link>
-                </li>
-            </ul>
+          {user && (
+            <div style={sidebarStyles.userSection}>
+              <div style={sidebarStyles.avatar}>
+                {user.name ? user.name.charAt(0).toUpperCase() : 'U'}
+              </div>
+              <div>
+                <p style={sidebarStyles.name}>{user.name}</p>
+                <p style={sidebarStyles.email}>{user.email}</p>
+              </div>
+            </div>
+          )}
 
-            {user && (
-                <div style={sidebarStyles.footer}>
-                    <button 
-                      onClick={() => { logout(); onClose(); }} 
-                      style={sidebarStyles.logoutBtn}
-                      onMouseEnter={(e) => e.target.style.background = '#c82333'}
-                      onMouseLeave={(e) => e.target.style.background = '#dc3545'}
-                    >
-                        Logout
-                    </button>
-                </div>
-            )}
+          <ul style={sidebarStyles.links}>
+            <li style={sidebarStyles.linkItem}>
+              <Link
+                to="/dashboard"
+                onClick={onClose}
+                style={sidebarStyles.link}
+                onMouseEnter={(e) => e.target.style.background = '#f5f5f5'}
+                onMouseLeave={(e) => e.target.style.background = ''}
+              >
+                Dashboard
+              </Link>
+            </li>
+            <li style={sidebarStyles.linkItem}>
+              <Link
+                to="/prediction"
+                onClick={onClose}
+                style={sidebarStyles.link}
+                onMouseEnter={(e) => e.target.style.background = '#f5f5f5'}
+                onMouseLeave={(e) => e.target.style.background = ''}
+              >
+                Sales Prediction
+              </Link>
+            </li>
+            <li style={sidebarStyles.linkItem}>
+              <Link
+                to="/analytics"
+                onClick={onClose}
+                style={sidebarStyles.link}
+                onMouseEnter={(e) => e.target.style.background = '#f5f5f5'}
+                onMouseLeave={(e) => e.target.style.background = ''}
+              >
+                Sales Analytics
+              </Link>
+            </li>
+            <li style={sidebarStyles.linkItem}>
+              <Link
+                to="/profile"
+                onClick={onClose}
+                style={sidebarStyles.link}
+                onMouseEnter={(e) => e.target.style.background = '#f5f5f5'}
+                onMouseLeave={(e) => e.target.style.background = ''}
+              >
+                Profile Settings
+              </Link>
+            </li>
+            <li style={sidebarStyles.linkItem}>
+              <Link
+                to="/account"
+                onClick={onClose}
+                style={sidebarStyles.link}
+                onMouseEnter={(e) => e.target.style.background = '#f5f5f5'}
+                onMouseLeave={(e) => e.target.style.background = ''}
+              >
+                Account Settings
+              </Link>
+            </li>
+            <li style={sidebarStyles.linkItem}>
+              <Link
+                to="/notifications"
+                onClick={onClose}
+                style={sidebarStyles.link}
+                onMouseEnter={(e) => e.target.style.background = '#f5f5f5'}
+                onMouseLeave={(e) => e.target.style.background = ''}
+              >
+                Notifications
+              </Link>
+            </li>
+            <li style={sidebarStyles.linkItem}>
+              <Link
+                to="/help"
+                onClick={onClose}
+                style={sidebarStyles.link}
+                onMouseEnter={(e) => e.target.style.background = '#f5f5f5'}
+                onMouseLeave={(e) => e.target.style.background = ''}
+              >
+                Help & Support
+              </Link>
+            </li>
+            <li style={sidebarStyles.linkItem}>
+              <Link
+                to="/about"
+                onClick={onClose}
+                style={sidebarStyles.link}
+                onMouseEnter={(e) => e.target.style.background = '#f5f5f5'}
+                onMouseLeave={(e) => e.target.style.background = ''}
+              >
+                About Us
+              </Link>
+            </li>
+          </ul>
+
+          {user && (
+            <div style={sidebarStyles.footer}>
+              <button
+                onClick={() => { logout(); onClose(); }}
+                style={sidebarStyles.logoutBtn}
+                onMouseEnter={(e) => e.target.style.background = '#c82333'}
+                onMouseLeave={(e) => e.target.style.background = '#dc3545'}
+              >
+                Logout
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </>

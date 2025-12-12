@@ -18,7 +18,9 @@ const Navbar = () => {
           <button className="menu-btn" onClick={() => setIsSidebarOpen(true)}>
             ☰
           </button>
-          <h2>Smart Sales</h2>
+          <Link to="/dashboard" style={{ textDecoration: 'none', color: 'inherit' }}>
+            <h2 style={{ cursor: 'pointer' }}>Smart Sales</h2>
+          </Link>
         </div>
         <div className="nav-btns">
           {user ? (

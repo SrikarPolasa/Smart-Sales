@@ -1,3 +1,9 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap');
+
 /* Modern CSS Reset - Black & White Theme */
 * {
   margin: 0;
@@ -57,7 +63,8 @@ body {
 
 /* Modern Navbar - Solid Black */
 nav {
-  background: var(--pure-black); /* Solid Black */
+  background: var(--pure-black);
+  /* Solid Black */
   border-bottom: 1px solid var(--white-20);
   padding: 1rem 2rem;
   display: flex;
@@ -100,6 +107,7 @@ nav h2 {
   border: none;
   cursor: pointer;
   font-size: 0.9rem;
+  color: var(--pure-white);
 }
 
 .login-btn {
@@ -127,13 +135,19 @@ nav h2 {
   box-shadow: var(--shadow-hover);
 }
 
-.dashboard-btn {
+.dashboard-btn,
+.prediction-btn,
+.profile-btn,
+.notifications-btn {
   background: var(--pure-white);
   color: var(--pure-black);
   text-decoration: none;
 }
 
-.dashboard-btn:hover {
+.dashboard-btn:hover,
+.prediction-btn:hover,
+.profile-btn:hover,
+.notifications-btn:hover {
   background: var(--white-90);
   transform: translateY(-2px);
 }
@@ -182,6 +196,7 @@ nav h2 {
     opacity: 0;
     transform: translateY(30px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -233,8 +248,8 @@ nav h2 {
   font-size: 1rem;
 }
 
-.input-group input:focus + label,
-.input-group input:not(:placeholder-shown) + label {
+.input-group input:focus+label,
+.input-group input:not(:placeholder-shown)+label {
   top: 0;
   font-size: 0.8rem;
   color: var(--pure-black);
@@ -335,8 +350,13 @@ nav h2 {
 }
 
 @keyframes spin {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
+  0% {
+    transform: rotate(0deg);
+  }
+
+  100% {
+    transform: rotate(360deg);
+  }
 }
 
 /* Home Page Styles - Black & White */
@@ -363,7 +383,8 @@ nav h2 {
   margin-right: auto;
 }
 
-.user-welcome, .guest-welcome {
+.user-welcome,
+.guest-welcome {
   background: var(--white-95);
   padding: 2rem;
   border-radius: var(--border-radius);
@@ -501,30 +522,27 @@ nav h2 {
     flex-direction: column;
     gap: 1rem;
   }
-  
+
   .form-box {
     padding: 2rem;
     margin: 1rem;
   }
-  
+
   .hero-section h1 {
     font-size: 2.5rem;
   }
-  
+
   .cta-buttons {
     flex-direction: column;
     align-items: center;
   }
-  
+
   .cta-btn {
     width: 200px;
   }
-  
+
   .dashboard-content {
     padding: 2rem;
     margin: 1rem;
   }
 }
-
-
-
